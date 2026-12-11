@@ -43,10 +43,17 @@ The repository contains 12 projects organized by increasing complexity.
 ## Repository Structure
 
 ```text
-SystemVerilog/
+<project-root>/
+│
+├── assets/
+│   └── project-banner.png
 │
 ├── build.ps1
 ├── README.md
+├── INSTALLATION.md
+├── LICENSE
+├── .gitignore
+├── setup_prerequisites.ps1
 │
 ├── 01_Logic_Gates/
 │   ├── logic_gates.sv
@@ -176,7 +183,7 @@ The script handles:
 Open PowerShell in the repository root directory:
 
 ```powershell
-cd D:\SystemVerilog
+cd <project-root>
 ```
 
 Use the following command structure:

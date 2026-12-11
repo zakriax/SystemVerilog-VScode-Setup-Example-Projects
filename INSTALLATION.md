@@ -253,7 +253,10 @@ Alternatively, download the repository as a ZIP file from GitHub and extract it.
 The repository should contain:
 
 ```text
-SystemVerilog-VScode-Setup-Example-Projects/
+<project-root>/
+│
+├── assets/
+│   └── project-banner.png
 │
 ├── .gitignore
 ├── README.md
@@ -293,7 +296,7 @@ This change applies only to the current PowerShell process.
 Navigate to the repository root:
 
 ```powershell
-cd D:\SystemVerilog
+cd <project-root>
 ```
 
 Alternatively, use the actual directory name if you cloned the repository using its default name.
@@ -336,7 +339,7 @@ Start with the Logic Gates project.
 Open PowerShell in the repository root:
 
 ```powershell
-cd D:\SystemVerilog
+cd <project-root>
 ```
 
 Execute:
