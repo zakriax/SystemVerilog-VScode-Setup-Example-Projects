@@ -1,0 +1,21 @@
+# Verilator build directories
+obj_dir_*/
+
+# Simulation waveform files
+*.vcd
+*.gtkw
+
+# Compiled files
+*.o
+*.a
+*.exe
+
+# Log files
+*.log
+
+# Temporary files
+*.tmp
+*.bak
+
+# Visual Studio Code workspace settings
+.vscode/
