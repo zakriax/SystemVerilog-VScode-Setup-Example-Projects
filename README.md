@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/project-banner.png" alt="SystemVerilog Development Environment & RTL Projects" width="50%">
+</p>
+
 # SystemVerilog Learning Projects
 
 A practical collection of digital design and RTL development projects using **SystemVerilog**, **Verilator**, **GNU Make**, and **GTKWave**.
