@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/project-banner.png" alt="SystemVerilog Development Environment & RTL Projects" width="50%">
+  <img src="assets/project-banner.png" alt="SystemVerilog Development Environment & RTL Projects" width="100%">
 </p>
 
 # SystemVerilog Learning Projects
