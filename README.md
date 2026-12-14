@@ -372,17 +372,20 @@ See the [LICENSE](LICENSE) file for the complete license terms.
 
 ## Author
 
-**Syed Zakria Ibrahim**
+**Syed Zakria Ibrahim**  
+*Software Engineer | Embedded Systems & Digital Design*
 
-Software Engineer  
-Specialization: Embedded Systems & Digital Design
+**Experience**  
+*3+ Years of Professional Engineering Experience*
 
-**Education:** B.Sc. Electrical Engineering - University of Engineering and Technology, Lahore (UET Lahore)
+**Technical Expertise**  
+*Embedded Software & Firmware Development | System-on-Chip (SoC) Design | Linux Kernel & Device Drivers | FPGA & RTL Design | Networking | Hardware–Software Integration*
 
-**GitHub Repository:** [SystemVerilog-VScode-Setup-Example-Projects](https://github.com/zakriax/SystemVerilog-VScode-Setup-Example-Projects)
+**Education**  
+*B.Sc. in Electrical Engineering, University of Engineering and Technology (UET), Lahore - 2023*
 
-- **GitHub:** [Syed Zakria Ibrahim](https://github.com/zakriax)
-- **LinkedIn:** [Syed Zakria Ibrahim](https://www.linkedin.com/in/syed-zakria-ibrahim-b36b42195/)
-- **Email:** [zakria.ibrahim.official@gmail.com](mailto:zakria.ibrahim.official@gmail.com)
+**GitHub:** [zakriax](https://github.com/zakriax)  
+**LinkedIn:** [Syed Zakria Ibrahim](https://www.linkedin.com/in/syed-zakria-ibrahim-b36b42195/)  
+**Email:** [zakria.ibrahim.official@gmail.com](mailto:zakria.ibrahim.official@gmail.com)
 
 ---
