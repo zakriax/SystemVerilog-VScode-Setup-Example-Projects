@@ -2,7 +2,7 @@
 
 This document explains how to configure the development environment required to build, simulate, and inspect the SystemVerilog projects in this repository.
 
-The instructions are written for **Windows 10/11** using Verilator, GNU Make, G++, GTKWave, and PowerShell.
+The instructions are written for **Windows 10/11** using Verilator, GNU Make, G++, GTKWave, Visual Studio Code, and PowerShell.
 
 ---
 
@@ -14,6 +14,7 @@ The following software is required or recommended for working with this reposito
 |---|---|
 | Windows 10/11 | Operating system |
 | Visual Studio Code | Source-code editor |
+| Verilog-HDL/SystemVerilog Extension | SystemVerilog language support and editor integration |
 | OSS CAD Suite | Verilator and GTKWave |
 | MSYS2 | GNU Make and G++ |
 | Git | Repository cloning and version control |
@@ -27,12 +28,15 @@ The script checks for the following tools:
 
 - Git
 - Visual Studio Code
+- Verilog-HDL/SystemVerilog VS Code extension (`mshr-h.VerilogHDL`)
 - OSS CAD Suite (Verilator and GTKWave)
 - MSYS2
 - GNU Make
 - GNU G++ compiler
 
 If a required tool is missing, the script offers installation options where supported. It also configures the relevant MSYS2 directories in the user's PATH.
+
+The script checks whether the Verilog-HDL/SystemVerilog extension is already installed in Visual Studio Code. If it is missing, the script asks for permission before installing it.
 
 **Running the setup script:**
 
@@ -50,12 +54,16 @@ The script will:
 2. Ask for permission before installing missing software.
 3. Install supported applications using WinGet.
 4. Install GNU Make and G++ through MSYS2 when available.
-5. Configure the relevant user PATH entries.
-6. Verify the availability of the development tools.
+5. Detect and offer installation of the VS Code SystemVerilog extension.
+6. Configure the relevant user PATH entries.
+7. Verify the availability of the development tools and SystemVerilog extension.
 
 **Important notes:**
 
 - Existing installations are detected to avoid unnecessary reinstallation.
+- The VS Code SystemVerilog extension is installed only after user confirmation.
+- Existing extension installations are detected to avoid unnecessary reinstallation.
+- The extension is installed through the VS Code command-line interface when available.
 - The script does not automatically install OSS CAD Suite. If it is missing, the script guides the user to its official download page.
 - Some installations may require administrator privileges.
 - Restart PowerShell if newly installed tools are not immediately recognized.
