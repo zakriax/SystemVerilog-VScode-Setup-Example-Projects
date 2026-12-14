@@ -117,6 +117,7 @@ The repository contains 12 projects organized by increasing complexity.
 | GTKWave | Simulation waveform visualization |
 | PowerShell | Centralized build automation |
 | Visual Studio Code | Development environment |
+| Verilog-HDL/SystemVerilog Extension | SystemVerilog language support and editor integration |
 
 ## Getting Started
 

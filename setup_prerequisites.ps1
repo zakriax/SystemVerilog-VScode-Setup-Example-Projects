@@ -33,6 +33,29 @@ function Write-Section {
     Write-Host "============================================================" -ForegroundColor Cyan
 }
 
+function Get-VSCodeCliPath {
+
+    $Candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Microsoft VS Code\bin\code.cmd"),
+        (Join-Path $env:ProgramFiles "Microsoft VS Code\bin\code.cmd"),
+        (Join-Path ${env:ProgramFiles(x86)} "Microsoft VS Code\bin\code.cmd")
+    )
+
+    foreach ($Candidate in $Candidates) {
+        if (Test-Path -LiteralPath $Candidate -PathType Leaf) {
+            return $Candidate
+        }
+    }
+
+    $Command = Get-Command "code" -ErrorAction SilentlyContinue
+
+    if ($Command) {
+        return $Command.Source
+    }
+
+    return $null
+}
+
 function Test-Command {
     param([string]$Name)
 
@@ -238,10 +261,75 @@ else {
 }
 
 # ============================================================
-# 5. OSS CAD SUITE
+# 5. VISUAL STUDIO CODE EXTENSIONS
 # ============================================================
 
-Write-Section "5. Checking OSS CAD Suite"
+Write-Section "5. Checking VS Code Extensions"
+
+$VSCodeExtension = "mshr-h.VerilogHDL"
+$VSCodeCliPath = Get-VSCodeCliPath
+
+if (-not $VSCodeCliPath) {
+
+    Write-Host "VS Code CLI is unavailable." -ForegroundColor Yellow
+    Write-Host "Cannot check or install VS Code extensions."
+
+}
+else {
+
+    Write-Host "VS Code CLI detected: $VSCodeCliPath" -ForegroundColor Green
+
+    $InstalledExtensions = @(
+        & $VSCodeCliPath --list-extensions 2>$null
+    )
+
+    if ($LASTEXITCODE -ne 0) {
+
+        Write-Host "Unable to retrieve installed VS Code extensions." -ForegroundColor Yellow
+
+    }
+    elseif ($InstalledExtensions -contains $VSCodeExtension) {
+
+        Write-Host "SystemVerilog extension already installed." -ForegroundColor Green
+
+    }
+    else {
+
+        Write-Host "SystemVerilog extension is missing." -ForegroundColor Yellow
+
+        if (Read-YesNo "Install Verilog-HDL/SystemVerilog VS Code extension?") {
+
+            Write-Host "Installing SystemVerilog extension..." -ForegroundColor Cyan
+
+            & $VSCodeCliPath --install-extension $VSCodeExtension
+
+            if ($LASTEXITCODE -eq 0) {
+
+                Write-Host "Extension installation command completed." -ForegroundColor Green
+
+            }
+            else {
+
+                Write-Host "Extension installation failed or requires manual attention." -ForegroundColor Yellow
+
+            }
+
+        }
+        else {
+
+            Write-Host "Skipped SystemVerilog extension installation." -ForegroundColor Yellow
+
+        }
+
+    }
+
+}
+
+# ============================================================
+# 6. OSS CAD SUITE
+# ============================================================
+
+Write-Section "6. Checking OSS CAD Suite"
 
 $VerilatorPath = Get-VerilatorPath
 $GtkWavePath = Get-GtkWavePath
@@ -270,10 +358,10 @@ else {
 }
 
 # ============================================================
-# 6. MSYS2
+# 7. MSYS2
 # ============================================================
 
-Write-Section "6. Checking MSYS2"
+Write-Section "7. Checking MSYS2"
 
 if (-not (Test-Path -LiteralPath $MsysBash -PathType Leaf)) {
 
@@ -296,10 +384,10 @@ else {
 }
 
 # ============================================================
-# 7. GNU MAKE AND G++
+# 8. GNU MAKE AND G++
 # ============================================================
 
-Write-Section "7. Checking GNU Make and G++"
+Write-Section "8. Checking GNU Make and G++"
 
 if (Test-Path -LiteralPath $MsysBash -PathType Leaf) {
 
@@ -339,10 +427,10 @@ else {
 }
 
 # ============================================================
-# 8. CONFIGURE USER PATH
+# 9. CONFIGURE USER PATH
 # ============================================================
 
-Write-Section "8. Configuring User PATH"
+Write-Section "9. Configuring User PATH"
 
 $MsysUsrBin = Join-Path $MsysRoot "usr\bin"
 $MsysUcrtBin = Join-Path $MsysRoot "ucrt64\bin"
@@ -355,10 +443,10 @@ Write-Host "PATH configuration completed where directories were available."
 Write-Host "Open a NEW PowerShell window to use updated PATH entries."
 
 # ============================================================
-# 9. FINAL VERIFICATION
+# 10. FINAL VERIFICATION
 # ============================================================
 
-Write-Section "9. Final Toolchain Verification"
+Write-Section "10. Final Toolchain Verification"
 
 $Results = @()
 
@@ -456,6 +544,59 @@ else {
         Status = "OPTIONAL / MISSING"
         Path = "Install Git for version control"
     }
+}
+
+# VS Code Extension Verification
+
+$VSCodeCliPath = Get-VSCodeCliPath
+
+if ($VSCodeCliPath) {
+
+    $InstalledExtensions = @(
+        & $VSCodeCliPath --list-extensions 2>$null
+    )
+
+    if ($LASTEXITCODE -eq 0) {
+
+        if ($InstalledExtensions -contains "mshr-h.VerilogHDL") {
+
+            $Results += [PSCustomObject]@{
+                Tool = "SystemVerilog VS Code Extension"
+                Status = "FOUND"
+                Path = $VSCodeCliPath
+            }
+
+        }
+        else {
+
+            $Results += [PSCustomObject]@{
+                Tool = "SystemVerilog VS Code Extension"
+                Status = "MISSING"
+                Path = "Install mshr-h.VerilogHDL"
+            }
+
+        }
+
+    }
+    else {
+
+        $Results += [PSCustomObject]@{
+            Tool = "SystemVerilog VS Code Extension"
+            Status = "UNVERIFIED"
+            Path = "Unable to list extensions"
+        }
+
+    }
+
+}
+else {
+
+    $Results += [PSCustomObject]@{
+        Tool = "SystemVerilog VS Code Extension"
+        Status = "UNVERIFIED"
+        Path = "VS Code CLI unavailable"
+    }
+
 }
 
 $Results | Format-Table -AutoSize
