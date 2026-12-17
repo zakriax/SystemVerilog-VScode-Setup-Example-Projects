@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 # SystemVerilog Project - Prerequisite Setup
 #
 # Author:
@@ -10,7 +10,8 @@
 #
 # Purpose:
 #   Detect and optionally install required development tools.
-#   Existing installations are reused.
+#   Existing installations are reused. OSS CAD Suite is downloaded
+#   and extracted automatically when it is missing.
 #
 # Run:
 #   Set-ExecutionPolicy -Scope Process Bypass
@@ -23,6 +24,7 @@ $OssCadRoot = "C:\Program Files\oss-cad-suite"
 $MsysRoot = "C:\msys64"
 
 $OssCadBin = Join-Path $OssCadRoot "bin"
+$OssCadLib = Join-Path $OssCadRoot "lib"
 $MsysMake = Join-Path $MsysRoot "usr\bin\make.exe"
 $MsysBash = Join-Path $MsysRoot "usr\bin\bash.exe"
 $MsysAwk = Join-Path $MsysRoot "usr\bin\awk.exe"
@@ -30,6 +32,7 @@ $UcrtGpp = Join-Path $MsysRoot "ucrt64\bin\g++.exe"
 
 $VSCodeExtension = "mshr-h.VerilogHDL"
 $OssCadDownloadUrl = "https://github.com/YosysHQ/oss-cad-suite-build"
+$OssCadLatestReleaseApi = "https://api.github.com/repos/YosysHQ/oss-cad-suite-build/releases/latest"
 $MsysDownloadUrl = "https://www.msys2.org/"
 
 # ============================================================
@@ -234,9 +237,13 @@ function Install-WithWinget {
 
 function Get-VerilatorPath {
 
+    $LegacyOssCadRoot = "C:\Program Files\oss-cad-suite"
+
     $Candidates = @(
         (Join-Path $OssCadRoot "bin\verilator_bin.exe"),
-        (Join-Path $OssCadRoot "bin\verilator.exe")
+        (Join-Path $OssCadRoot "bin\verilator.exe"),
+        (Join-Path $LegacyOssCadRoot "bin\verilator_bin.exe"),
+        (Join-Path $LegacyOssCadRoot "bin\verilator.exe")
     )
 
     foreach ($Candidate in $Candidates) {
@@ -263,9 +270,13 @@ function Get-VerilatorPath {
 
 function Get-GtkWavePath {
 
+    $LegacyOssCadRoot = "C:\Program Files\oss-cad-suite"
+
     $Candidates = @(
         (Join-Path $OssCadRoot "bin\gtkwave.exe"),
-        (Join-Path $OssCadRoot "bin\gtkwave\bin\gtkwave.exe")
+        (Join-Path $OssCadRoot "bin\gtkwave\bin\gtkwave.exe"),
+        (Join-Path $LegacyOssCadRoot "bin\gtkwave.exe"),
+        (Join-Path $LegacyOssCadRoot "bin\gtkwave\bin\gtkwave.exe")
     )
 
     foreach ($Candidate in $Candidates) {
@@ -282,6 +293,113 @@ function Get-GtkWavePath {
     }
 
     return $null
+}
+
+function Install-OssCadSuite {
+
+    Write-Host "The latest Windows x64 .tgz release will be downloaded from the official GitHub releases." -ForegroundColor Cyan
+    Write-Host "Installation directory: $OssCadRoot"
+
+    if (-not (Read-YesNo "Download and install OSS CAD Suite automatically?")) {
+        Write-Host "Skipped OSS CAD Suite installation." -ForegroundColor Yellow
+        return $false
+    }
+
+    $DownloadDirectory = Join-Path $env:TEMP "oss-cad-suite-setup"
+    $ArchivePath = Join-Path $DownloadDirectory "oss-cad-suite-windows-x64.tgz"
+    $ExtractParent = Split-Path $OssCadRoot -Parent
+
+    try {
+
+        Write-Host "Retrieving the latest OSS CAD Suite release information..." -ForegroundColor Cyan
+
+        $Release = Invoke-RestMethod -Uri $OssCadLatestReleaseApi -Headers @{
+            "Accept" = "application/vnd.github+json"
+            "User-Agent" = "SystemVerilog-Project-Prerequisite-Setup"
+        } -ErrorAction Stop
+
+        $Asset = $Release.assets |
+            Where-Object { $_.name -match '^oss-cad-suite-windows-x64-\d{8}\.tgz$' } |
+            Select-Object -First 1
+
+        if (-not $Asset) {
+            throw "The latest GitHub release does not contain the expected Windows x64 .tgz archive."
+        }
+
+        New-Item -ItemType Directory -Path $DownloadDirectory -Force -ErrorAction Stop | Out-Null
+        New-Item -ItemType Directory -Path $ExtractParent -Force -ErrorAction Stop | Out-Null
+
+        Write-Host "Release: $($Release.tag_name)" -ForegroundColor Green
+        Write-Host "Downloading: $($Asset.name)" -ForegroundColor Cyan
+
+        Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile $ArchivePath -UseBasicParsing -ErrorAction Stop
+
+        if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
+            throw "The OSS CAD Suite archive was not downloaded."
+        }
+
+        if ($Asset.digest -and $Asset.digest.StartsWith("sha256:")) {
+            Write-Host "Verifying downloaded archive..." -ForegroundColor Cyan
+            $ExpectedHash = $Asset.digest.Substring(7).ToUpperInvariant()
+            $ActualHash = (Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash.ToUpperInvariant()
+
+            if ($ActualHash -ne $ExpectedHash) {
+                throw "OSS CAD Suite archive SHA-256 verification failed. The downloaded file will not be extracted."
+            }
+
+            Write-Host "SHA-256 verification passed." -ForegroundColor Green
+        }
+        else {
+            Write-Host "GitHub did not provide a SHA-256 digest for this asset; continuing without hash verification." -ForegroundColor Yellow
+        }
+
+        Write-Host "Extracting OSS CAD Suite. This may take several minutes..." -ForegroundColor Cyan
+
+        $TarCommand = Get-Command "tar.exe" -ErrorAction SilentlyContinue
+        if (-not $TarCommand) {
+            $TarCommand = Get-Command "tar" -ErrorAction SilentlyContinue
+        }
+
+        if (-not $TarCommand) {
+            throw "Windows tar.exe was not found. Install a Windows version that includes tar.exe, then run this script again."
+        }
+
+        & $TarCommand.Source -xzf $ArchivePath -C $ExtractParent
+        $ExtractExitCode = $LASTEXITCODE
+
+        if ($ExtractExitCode -ne 0) {
+            throw "OSS CAD Suite extraction failed with exit code $ExtractExitCode."
+        }
+
+        $InstalledVerilator = Get-VerilatorPath
+        $InstalledGtkWave = Get-GtkWavePath
+
+        if (-not $InstalledVerilator -or -not $InstalledGtkWave) {
+            throw "Extraction finished, but Verilator and/or GTKWave could not be found in the expected installation directory."
+        }
+
+        Write-Host "OSS CAD Suite installation completed successfully." -ForegroundColor Green
+        Write-Host "Verilator: $InstalledVerilator" -ForegroundColor Green
+        Write-Host "GTKWave:   $InstalledGtkWave" -ForegroundColor Green
+
+        return $true
+
+    }
+    catch {
+
+        Write-Host "OSS CAD Suite automatic installation failed: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "You can download the Windows x64 release manually from:" -ForegroundColor Yellow
+        Write-Host $OssCadDownloadUrl -ForegroundColor Yellow
+        return $false
+
+    }
+    finally {
+
+        if (Test-Path -LiteralPath $DownloadDirectory -PathType Container) {
+            Remove-Item -LiteralPath $DownloadDirectory -Recurse -Force -ErrorAction SilentlyContinue
+        }
+
+    }
 }
 
 function Test-Executable {
@@ -517,22 +635,25 @@ Write-Section "6. Checking OSS CAD Suite"
 $VerilatorPath = Get-VerilatorPath
 $GtkWavePath = Get-GtkWavePath
 
+if (-not $VerilatorPath -or -not $GtkWavePath) {
+
+    Write-Host "OSS CAD Suite is missing or incomplete." -ForegroundColor Yellow
+    Install-OssCadSuite | Out-Null
+
+    $VerilatorPath = Get-VerilatorPath
+    $GtkWavePath = Get-GtkWavePath
+
+}
+
 if ($VerilatorPath) {
 
     Write-Host "Verilator detected: $VerilatorPath" -ForegroundColor Green
-
     & $VerilatorPath --version
 
 }
 else {
 
-    Write-Host "Verilator is missing." -ForegroundColor Yellow
-    Write-Host "Download OSS CAD Suite:"
-    Write-Host $OssCadDownloadUrl
-
-    if (Read-YesNo "Open OSS CAD Suite download page?") {
-        Start-Process $OssCadDownloadUrl
-    }
+    Write-Host "Verilator is unavailable." -ForegroundColor Yellow
 
 }
 
@@ -543,14 +664,20 @@ if ($GtkWavePath) {
 }
 else {
 
-    Write-Host "GTKWave is missing." -ForegroundColor Yellow
-    Write-Host "GTKWave is included in OSS CAD Suite distributions."
-
-    if (Read-YesNo "Open OSS CAD Suite download page?") {
-        Start-Process $OssCadDownloadUrl
-    }
+    Write-Host "GTKWave is unavailable." -ForegroundColor Yellow
 
 }
+
+# Use the installation that was actually detected, including legacy locations.
+if ($VerilatorPath) {
+    $OssCadRoot = Split-Path (Split-Path $VerilatorPath -Parent) -Parent
+}
+elseif ($GtkWavePath) {
+    $OssCadRoot = Split-Path (Split-Path $GtkWavePath -Parent) -Parent
+}
+
+$OssCadBin = Join-Path $OssCadRoot "bin"
+$OssCadLib = Join-Path $OssCadRoot "lib"
 
 # ============================================================
 # 7. MSYS2
@@ -680,6 +807,7 @@ $MsysUsrBin = Join-Path $MsysRoot "usr\bin"
 $MsysUcrtBin = Join-Path $MsysRoot "ucrt64\bin"
 
 Add-UserPathEntry -PathToAdd $OssCadBin
+Add-UserPathEntry -PathToAdd $OssCadLib
 Add-UserPathEntry -PathToAdd $MsysUsrBin
 Add-UserPathEntry -PathToAdd $MsysUcrtBin
 
