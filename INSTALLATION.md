@@ -702,7 +702,7 @@ For more information about the projects and their implementation, refer to:
 *3+ Years of Professional Engineering Experience*
 
 **Technical Expertise**  
-*Embedded Software & Firmware Development | System-on-Chip (SoC) Design | Linux Kernel & Device Drivers | FPGA & RTL Design | Networking | Hardware–Software Integration*
+*Embedded Systems | Firmware Development | System-on-Chip (SoC) Architecture & Design | Linux Kernel & Device Driver Development | FPGA & RTL Design | Computer Networking | Hardware–Software Co-Design & Integration*
 
 **Education**  
 *B.Sc. in Electrical Engineering, University of Engineering and Technology (UET), Lahore - 2023*

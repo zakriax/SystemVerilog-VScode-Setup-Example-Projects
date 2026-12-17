@@ -1,7 +1,12 @@
 # ============================================================
 # SystemVerilog Project - Prerequisite Setup
 #
-# Author: Syed Zakria Ibrahim - Software Engineer
+# Author:
+#   Syed Zakria Ibrahim
+#   Software Engineer | Embedded Systems & Digital Design
+#   GitHub:   https://github.com/zakriax
+#   LinkedIn: https://www.linkedin.com/in/syed-zakria-ibrahim-b36b42195/
+#   Email:    zakria.ibrahim.official@gmail.com
 #
 # Purpose:
 #   Detect and optionally install required development tools.

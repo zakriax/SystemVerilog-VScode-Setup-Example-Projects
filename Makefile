@@ -1,6 +1,13 @@
 # ============================================================
 # SystemVerilog / Verilator build system
 #
+# Author:
+#   Syed Zakria Ibrahim
+#   Software Engineer | Embedded Systems & Digital Design
+#   GitHub:   https://github.com/zakriax
+#   LinkedIn: https://www.linkedin.com/in/syed-zakria-ibrahim-b36b42195/
+#   Email:    zakria.ibrahim.official@gmail.com
+#
 # Usage:
 #   make TOP=<top_module> SRCS="<file1.sv> <file2.sv> ... <testbench.sv>"
 #
