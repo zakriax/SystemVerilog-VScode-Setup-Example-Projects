@@ -1,4 +1,4 @@
-<p align="center">
+ <p align="center">
   <img src="assets/project-banner.png" alt="SystemVerilog Development Environment & RTL Projects" width="100%">
 </p>
 
@@ -33,8 +33,8 @@ The repository contains 12 projects organized by increasing complexity.
 |---|---|---|
 | 07 | UART Transmitter | Serializes parallel data and transmits it using UART protocol. |
 | 08 | UART Receiver | Receives serial UART data and reconstructs parallel data. |
-| 09 | SPI Transmitter | Implements SPI master transmission with configurable clock polarity and phase. |
-| 10 | SPI Receiver | Implements SPI master reception with configurable clock polarity and phase. |
+| 09 | SPI Transmitter | Implements SPI master transmission using the project's supported Mode 0 configuration. |
+| 10 | SPI Receiver | Implements SPI master reception using the project's supported Mode 0 configuration. |
 | 11 | UART Full Duplex | Integrates UART transmitter and receiver for simultaneous communication. |
 | 12 | SPI Full Duplex | Integrates SPI transmission and reception for simultaneous data exchange. |
 
@@ -48,7 +48,7 @@ The repository contains 12 projects organized by increasing complexity.
 ├── assets/
 │   └── project-banner.png
 │
-├── build.ps1
+├── Makefile
 ├── README.md
 ├── INSTALLATION.md
 ├── LICENSE
@@ -111,13 +111,17 @@ The repository contains 12 projects organized by increasing complexity.
 | Tool | Purpose |
 |---|---|
 | SystemVerilog | RTL design and testbench development |
-| Verilator | RTL linting, compilation, and simulation |
-| GNU Make | Build automation |
+| Verilator | RTL processing, C++ code generation, and simulation |
+| GNU Make | Build automation and dependency management |
+| MSYS2 | Windows environment providing GNU build utilities |
 | G++ | C++ compilation and linking |
+| AWK | Text processing during the build process |
 | GTKWave | Simulation waveform visualization |
-| PowerShell | Centralized build automation |
+| PowerShell | Automated prerequisite setup |
 | Visual Studio Code | Development environment |
 | Verilog-HDL/SystemVerilog Extension | SystemVerilog language support and editor integration |
+
+---
 
 ## Getting Started
 
@@ -125,23 +129,35 @@ The repository contains 12 projects organized by increasing complexity.
 
 This repository includes a PowerShell setup script (`setup_prerequisites.ps1`) to simplify the configuration of your Windows development environment.
 
-The script checks for the required development tools, offers to install missing software, and configures relevant environment variables.
+The script checks for the required development tools, offers to install missing software where supported, and configures relevant environment variables.
 
 **To get started:**
 
-1. Clone the repository and open PowerShell.
-2. Navigate to the repository root directory.
-3. Execute the following command:
+1. Clone the repository.
+2. Open PowerShell.
+3. Navigate to the repository root directory.
+
+**Clone the repository:**
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass; .\setup_prerequisites.ps1
+git clone https://github.com/zakriax/SystemVerilog-VScode-Setup-Example-Projects.git
+cd SystemVerilog-VScode-Setup-Example-Projects
 ```
 
-The setup script will check your existing installations, ask for confirmation before installing missing software, and perform a final verification of the development environment.
+**Execute the setup commands:**
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\setup_prerequisites.ps1
+```
+
+The setup script checks existing installations, asks for confirmation before installing missing software, and performs a final verification of the development environment.
 
 **Note:** OSS CAD Suite (Verilator and GTKWave) must currently be installed manually if it is not already available. The script will guide you to its official download page.
 
-Once the prerequisites are configured, you can start building and simulating the projects using the centralized `build.ps1` script.
+After setup, open a **new PowerShell terminal** so that updated PATH entries are available.
+
+The setup script configures the required development environment; project compilation and simulation are handled separately by the root Makefile.
 
 For detailed installation instructions, manual setup, configuration steps, and troubleshooting, see [INSTALLATION.md](INSTALLATION.md).
 
@@ -153,7 +169,7 @@ For detailed installation instructions, manual setup, configuration steps, and t
 | Hardware Description Language | SystemVerilog |
 | Simulator | Verilator |
 | Waveform Viewer | GTKWave |
-| Build System | PowerShell + GNU Make |
+| Build System | GNU Make |
 | C++ Compiler | GNU G++ |
 | Code Editor | Visual Studio Code |
 
@@ -161,114 +177,200 @@ For detailed installation instructions, manual setup, configuration steps, and t
 
 ## Centralized Build System
 
-All projects use a single PowerShell build script located in the repository root:
+All projects use a single **Makefile** located in the repository root.
 
 ```text
-build.ps1
+<project-root>/
+└── Makefile
 ```
 
 There is no need to maintain separate build scripts for individual projects.
 
-The script handles:
+The Makefile provides a centralized build workflow that handles:
 
 1. Source-file validation.
-2. Verilator code generation.
-3. C++ compilation.
-4. Simulation executable generation.
+2. Verilator C++ code generation.
+3. Verilator runtime compilation.
+4. Simulation model compilation and linking.
 5. Testbench execution.
-6. VCD waveform generation.
-7. GTKWave save-file generation and waveform viewing.
+6. VCD waveform generation through the testbench.
+7. GTKWave save-file generation.
+8. GTKWave waveform visualization.
 
-### Build Command Syntax
+### Generic Command Syntax
 
-Open PowerShell in the repository root directory:
-
-```powershell
-cd <project-root>
-```
-
-Use the following command structure:
+The Makefile supports the following command syntax:
 
 ```powershell
-.\build.ps1 -TopModule <testbench_top_module> -SourceFiles <design_source_path>,<testbench_source_path>
+make [TARGET] TOP=<testbench_top_module> SRCS="<design_source_files> <testbench_source_file>"
 ```
 
-**Important:** Source paths are relative to the repository root. Always provide the testbench source file last.
+**Available Targets**
+
+| Target | Description |
+|---|---|
+| `make` or `make all` | Executes the complete workflow: builds, runs the simulation, generates the GTKWave save file, and opens GTKWave. |
+| `make build` | Generates and compiles the simulation executable without running the simulation. |
+| `make run` | Builds and executes the simulation without generating or opening a GTKWave save file. |
+| `make gtkw` | Builds and runs the simulation, then generates the GTKWave save file without opening GTKWave. |
+| `make wave` | Runs the complete workflow and opens GTKWave. |
+| `make clean` | Removes the project's generated build artifacts and waveform files. |
+| `make help` | Displays Makefile usage information and available targets. |
+
+**Notes:**
+
+- If no target is specified, `all` is executed by default.
+- `TOP` specifies the testbench top module.
+- `SRCS` specifies all required design source files, including dependent modules, followed by the testbench source file.
+- All source paths are relative to the repository root.
+- Source files must be listed in the correct dependency order, with dependent modules before the top-level design and the testbench listed last.
+- The `TOP` and `SRCS` parameters are required for project-specific targets, including `clean`.
+- The `help` target does not require project-specific parameters.
+- Incremental build is enabled, so up-to-date build stages are skipped automatically.
+
+### Incremental Build Support
+
+The Makefile implements incremental build checks to avoid unnecessary compilation.
+
+When generated files and the simulation executable are already up to date, Make skips the corresponding build stages and proceeds with the remaining workflow.
+
+This reduces build time when working repeatedly on the same project.
+
+**Incremental build behavior:**
+
+- First build: executes all five stages.
+- Subsequent build without source changes: skips completed compilation stages and proceeds to simulation and waveform generation.
+- Build after relevant source changes: rebuilds the affected generated files and executable as required.
+- Clean build: removes generated files before rebuilding.
+
+To perform a fresh build, use the `clean` target before running the normal build command.
+
+**Example:**
+
+```powershell
+make clean TOP=uart_tx_tb SRCS="07_UART_TX/uart_tx.sv 07_UART_TX/uart_tx_tb.sv"
+```
+
+Then rebuild:
+
+```powershell
+make TOP=uart_tx_tb SRCS="07_UART_TX/uart_tx.sv 07_UART_TX/uart_tx_tb.sv"
+```
+
+### Build Workflow
+
+The Makefile organizes the complete build and simulation process into five stages.
+
+| Stage | Operation | Description |
+|---|---|---|
+| [1/5] | Verilator Generation | Generates C++ source files and build Makefiles. |
+| [2/5] | Runtime Compilation | Compiles the Verilator runtime. |
+| [3/5] | Simulation Compilation | Compiles the generated simulation model and links the executable. |
+| [4/5] | Simulation Execution | Runs the testbench and generates simulation output and VCD waveform data. |
+| [5/5] | GTKWave Generation | Generates the GTKWave save file and prepares waveform visualization. |
+
+Stages 1–3 may be skipped during incremental builds when their outputs are already up to date.
+
+### Terminal Output
+
+The Makefile provides structured and color-coded terminal output to make the build process easier to follow.
+
+The terminal presentation includes:
+
+- Colored build-system headings.
+- Numbered build stages.
+- Clear separation between build operations.
+- Green success indicators.
+- Red failure indicators.
+- Informational messages and build summaries.
+- Project details, including the top module and build directory.
+
+This makes it easier to identify the current build stage, compilation results, simulation status, and errors.
 
 ---
 
 ## Build Commands for All Projects
 
+Run these commands from the repository root.
+
 ### 01. Logic Gates
 
 ```powershell
-.\build.ps1 -TopModule logic_gates_tb -SourceFiles 01_Logic_Gates\logic_gates.sv,01_Logic_Gates\logic_gates_tb.sv
+make TOP=logic_gates_tb SRCS="01_Logic_Gates/logic_gates.sv 01_Logic_Gates/logic_gates_tb.sv"
 ```
 
 ### 02. 2x1 Multiplexer
 
 ```powershell
-.\build.ps1 -TopModule mux_2x1_tb -SourceFiles 02_MUX_2x1\mux_2x1.sv,02_MUX_2x1\mux_2x1_tb.sv
+make TOP=mux_2x1_tb SRCS="02_MUX_2x1/mux_2x1.sv 02_MUX_2x1/mux_2x1_tb.sv"
 ```
 
 ### 03. Encoder
 
 ```powershell
-.\build.ps1 -TopModule encoder_tb -SourceFiles 03_Encoder\encoder.sv,03_Encoder\encoder_tb.sv
+make TOP=encoder_tb SRCS="03_Encoder/encoder.sv 03_Encoder/encoder_tb.sv"
 ```
 
 ### 04. Decoder
 
 ```powershell
-.\build.ps1 -TopModule decoder_tb -SourceFiles 04_Decoder\decoder.sv,04_Decoder\decoder_tb.sv
+make TOP=decoder_tb SRCS="04_Decoder/decoder.sv 04_Decoder/decoder_tb.sv"
 ```
 
 ### 05. Half Adder
 
 ```powershell
-.\build.ps1 -TopModule half_adder_tb -SourceFiles 05_Half_Adder\half_adder.sv,05_Half_Adder\half_adder_tb.sv
+make TOP=half_adder_tb SRCS="05_Half_Adder/half_adder.sv 05_Half_Adder/half_adder_tb.sv"
 ```
 
 ### 06. Full Adder
 
 ```powershell
-.\build.ps1 -TopModule full_adder_tb -SourceFiles 06_Full_Adder\full_adder.sv,06_Full_Adder\full_adder_tb.sv
+make TOP=full_adder_tb SRCS="05_Half_Adder/half_adder.sv 06_Full_Adder/full_adder.sv 06_Full_Adder/full_adder_tb.sv"
 ```
 
 ### 07. UART Transmitter
 
 ```powershell
-.\build.ps1 -TopModule uart_tx_tb -SourceFiles 07_UART_TX\uart_tx.sv,07_UART_TX\uart_tx_tb.sv
+make TOP=uart_tx_tb SRCS="07_UART_TX/uart_tx.sv 07_UART_TX/uart_tx_tb.sv"
 ```
 
 ### 08. UART Receiver
 
 ```powershell
-.\build.ps1 -TopModule uart_rx_tb -SourceFiles 08_UART_RX\uart_rx.sv,08_UART_RX\uart_rx_tb.sv
+make TOP=uart_rx_tb SRCS="08_UART_RX/uart_rx.sv 08_UART_RX/uart_rx_tb.sv"
 ```
 
 ### 09. SPI Transmitter
 
 ```powershell
-.\build.ps1 -TopModule spi_tx_tb -SourceFiles 09_SPI_TX\spi_tx.sv,09_SPI_TX\spi_tx_tb.sv
+make TOP=spi_tx_tb SRCS="09_SPI_TX/spi_tx.sv 09_SPI_TX/spi_tx_tb.sv"
 ```
 
 ### 10. SPI Receiver
 
 ```powershell
-.\build.ps1 -TopModule spi_rx_tb -SourceFiles 10_SPI_RX\spi_rx.sv,10_SPI_RX\spi_rx_tb.sv
+make TOP=spi_rx_tb SRCS="10_SPI_RX/spi_rx.sv 10_SPI_RX/spi_rx_tb.sv"
 ```
 
 ### 11. UART Full Duplex
 
 ```powershell
-.\build.ps1 -TopModule uart_tb -SourceFiles 11_UART_FULL_DUPLEX\uart.sv,11_UART_FULL_DUPLEX\uart_tb.sv
+make TOP=uart_tb SRCS="07_UART_TX/uart_tx.sv 08_UART_RX/uart_rx.sv 11_UART_FULL_DUPLEX/uart.sv 11_UART_FULL_DUPLEX/uart_tb.sv"
 ```
 
 ### 12. SPI Full Duplex
 
 ```powershell
-.\build.ps1 -TopModule spi_tb -SourceFiles 12_SPI_FULL_DUPLEX\spi.sv,12_SPI_FULL_DUPLEX\spi_tb.sv
+make TOP=spi_tb SRCS="09_SPI_TX/spi_tx.sv 10_SPI_RX/spi_rx.sv 12_SPI_FULL_DUPLEX/spi.sv 12_SPI_FULL_DUPLEX/spi_tb.sv"
+```
+
+### Help Command
+
+Display Makefile usage information:
+
+```powershell
+make help
 ```
 
 ---
@@ -277,29 +379,46 @@ Use the following command structure:
 
 Each project includes a dedicated testbench to verify its design functionality.
 
-The centralized build script generates simulation output and waveform files.
+During simulation, the testbench generates simulation output and writes VCD waveform data when waveform dumping is enabled.
+
+The Makefile generates a GTKWave save file based on the simulation waveform and prepares the waveform viewer for inspection.
+
+Both files are generated in the directory containing the testbench source file.
 
 Typical generated files include:
 
 ```text
-obj_dir_<top_module>/
-    Simulation executable
-    Generated C++ files
-    Object files
-    Build artifacts
-
-<testbench_name>.vcd
-<testbench_name>.gtkw
+<project-folder>/
+│
+├── obj_dir_<top_module>/
+│   ├── V<top_module>.exe
+│   ├── Generated C++ files
+│   ├── Object files
+│   └── Other build artifacts
+│
+├── <top_module>.vcd
+└── <top_module>.gtkw
 ```
+
+The generated files serve the following purposes:
+
+| File | Purpose |
+|---|---|
+| `obj_dir_<top_module>/` | Contains Verilator-generated files and compiled simulation artifacts. |
+| `V<top_module>.exe` | Simulation executable. |
+| `<top_module>.vcd` | Stores signal-value changes recorded during simulation. |
+| `<top_module>.gtkw` | Stores GTKWave waveform viewing configuration. |
 
 The VCD waveform can be opened using GTKWave to inspect:
 
-- Clock signals
-- Reset behavior
-- FSM state transitions
-- Data transmission and reception
-- Control signals
-- Timing relationships
+- Clock signals.
+- Reset behavior.
+- FSM state transitions.
+- Data transmission and reception.
+- Control signals.
+- Timing relationships.
+
+The GTKWave save file organizes the generated signals for convenient waveform inspection.
 
 ---
 
@@ -323,6 +442,8 @@ Through these projects, I aim to develop practical skills in:
 
 ## Project Status
 
+All 12 projects have been implemented, compiled, and successfully simulated using the centralized Makefile build system.
+
 | Project | Status |
 |---|---|
 | 01 – Logic Gates | Completed |
@@ -335,22 +456,24 @@ Through these projects, I aim to develop practical skills in:
 | 08 – UART RX | Completed |
 | 09 – SPI TX | Completed |
 | 10 – SPI RX | Completed |
-| 11 – UART Full Duplex | Simulation developed |
-| 12 – SPI Full Duplex | Mode 0 loopback simulation passed |
+| 11 – UART Full Duplex | Completed |
+| 12 – SPI Full Duplex | Completed |
 
-*Project status reflects the current development and verification stage.*
+*All projects have passed their respective compilation and simulation tests.*
 
 ---
 
 ## Support This Project
 
-If you find these SystemVerilog learning projects useful and would like to support their continued development, documentation, and future improvements, I'd be happy to hear from you.
+If you find these SystemVerilog learning projects useful, consider giving the repository a star ⭐ on GitHub.
 
-I'm currently exploring community support for this project. If you're interested in contributing financially, please feel free to contact me.
+Your feedback, suggestions, bug reports, and contributions are always welcome. They help support the continued development of this project, improve its documentation, and guide future enhancements.
+
+If you have ideas for new projects, improvements, or additional learning resources, feel free to get in touch.
 
 **Contact:** zakria.ibrahim.official@gmail.com
 
-Your interest and support are greatly appreciated!
+Your interest, feedback, and support are greatly appreciated!
 
 ---
 
@@ -358,15 +481,13 @@ Your interest and support are greatly appreciated!
 
 Copyright (c) 2026 Syed Zakria Ibrahim
 
-This project is licensed under the PolyForm Noncommercial License 1.0.0.
+This project is licensed under the **PolyForm Noncommercial License 1.0.0**.
 
-You are permitted to use, study, modify, and share this project for
-noncommercial purposes, subject to the license terms.
+You are permitted to use, study, modify, and distribute this project for noncommercial purposes, subject to the terms and conditions of the license.
 
-Commercial use is not permitted without prior written permission
-from the copyright holder.
+Commercial use is not permitted under this license. Separate permission from the copyright holder is required for commercial use.
 
-See the [LICENSE](LICENSE) file for the complete license terms.
+See the [LICENSE](LICENSE) file or the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) for the complete license terms.
 
 ---
 

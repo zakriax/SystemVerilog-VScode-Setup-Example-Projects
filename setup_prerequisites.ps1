@@ -1,5 +1,6 @@
 # ============================================================
 # SystemVerilog Project - Prerequisite Setup
+#
 # Author: Syed Zakria Ibrahim - Software Engineer
 #
 # Purpose:
@@ -16,9 +17,15 @@ $ErrorActionPreference = "Continue"
 $OssCadRoot = "C:\Program Files\oss-cad-suite"
 $MsysRoot = "C:\msys64"
 
+$OssCadBin = Join-Path $OssCadRoot "bin"
 $MsysMake = Join-Path $MsysRoot "usr\bin\make.exe"
 $MsysBash = Join-Path $MsysRoot "usr\bin\bash.exe"
+$MsysAwk = Join-Path $MsysRoot "usr\bin\awk.exe"
 $UcrtGpp = Join-Path $MsysRoot "ucrt64\bin\g++.exe"
+
+$VSCodeExtension = "mshr-h.VerilogHDL"
+$OssCadDownloadUrl = "https://github.com/YosysHQ/oss-cad-suite-build"
+$MsysDownloadUrl = "https://www.msys2.org/"
 
 # ============================================================
 # HELPER FUNCTIONS
@@ -37,12 +44,16 @@ function Get-VSCodeCliPath {
 
     $Candidates = @(
         (Join-Path $env:LOCALAPPDATA "Programs\Microsoft VS Code\bin\code.cmd"),
-        (Join-Path $env:ProgramFiles "Microsoft VS Code\bin\code.cmd"),
-        (Join-Path ${env:ProgramFiles(x86)} "Microsoft VS Code\bin\code.cmd")
+        (Join-Path $env:ProgramFiles "Microsoft VS Code\bin\code.cmd")
     )
 
+    if (${env:ProgramFiles(x86)}) {
+        $Candidates += Join-Path ${env:ProgramFiles(x86)} "Microsoft VS Code\bin\code.cmd"
+    }
+
     foreach ($Candidate in $Candidates) {
-        if (Test-Path -LiteralPath $Candidate -PathType Leaf) {
+
+        if ($Candidate -and (Test-Path -LiteralPath $Candidate -PathType Leaf)) {
             return $Candidate
         }
     }
@@ -56,10 +67,43 @@ function Get-VSCodeCliPath {
     return $null
 }
 
+function Get-VSCodePath {
+
+    $Candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Microsoft VS Code\Code.exe"),
+        (Join-Path $env:ProgramFiles "Microsoft VS Code\Code.exe")
+    )
+
+    if (${env:ProgramFiles(x86)}) {
+        $Candidates += Join-Path ${env:ProgramFiles(x86)} "Microsoft VS Code\Code.exe"
+    }
+
+    foreach ($Candidate in $Candidates) {
+
+        if ($Candidate -and (Test-Path -LiteralPath $Candidate -PathType Leaf)) {
+            return $Candidate
+        }
+    }
+
+    return $null
+}
+
 function Test-Command {
     param([string]$Name)
 
     return [bool](Get-Command $Name -ErrorAction SilentlyContinue)
+}
+
+function Get-CommandPath {
+    param([string]$Name)
+
+    $Command = Get-Command $Name -ErrorAction SilentlyContinue
+
+    if ($Command) {
+        return $Command.Source
+    }
+
+    return $null
 }
 
 function Read-YesNo {
@@ -87,6 +131,8 @@ function Add-UserPathEntry {
         return
     }
 
+    # Update persistent User PATH.
+
     $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
 
     $Entries = @(
@@ -95,27 +141,52 @@ function Add-UserPathEntry {
     )
 
     $Exists = $Entries | Where-Object {
-        $_.TrimEnd("\") -ieq $PathToAdd.TrimEnd("\")
+        $_.Trim().TrimEnd("\") -ieq $PathToAdd.TrimEnd("\")
     }
 
     if ($Exists) {
-        Write-Host "Already in user PATH: $PathToAdd" -ForegroundColor DarkGray
-        return
-    }
 
-    if ([string]::IsNullOrWhiteSpace($UserPath)) {
-        $NewPath = $PathToAdd
+        Write-Host "Already in user PATH: $PathToAdd" -ForegroundColor DarkGray
+
     }
     else {
-        $NewPath = "$UserPath;$PathToAdd"
+
+        if ([string]::IsNullOrWhiteSpace($UserPath)) {
+            $NewPath = $PathToAdd
+        }
+        else {
+            $NewPath = "$UserPath;$PathToAdd"
+        }
+
+        [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
+
+        Write-Host "Added to user PATH: $PathToAdd" -ForegroundColor Green
+
     }
 
-    [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
+    # Independently update current PowerShell session PATH.
 
-    # Update current PowerShell session as well.
-    $env:Path = "$env:Path;$PathToAdd"
+    $SessionEntries = @(
+        $env:Path -split ";" |
+        Where-Object { $_.Trim() -ne "" }
+    )
 
-    Write-Host "Added to user PATH: $PathToAdd" -ForegroundColor Green
+    $SessionExists = $SessionEntries | Where-Object {
+        $_.Trim().TrimEnd("\") -ieq $PathToAdd.TrimEnd("\")
+    }
+
+    if (-not $SessionExists) {
+
+        if ([string]::IsNullOrWhiteSpace($env:Path)) {
+            $env:Path = $PathToAdd
+        }
+        else {
+            $env:Path = "$env:Path;$PathToAdd"
+        }
+
+        Write-Host "Added to current session PATH: $PathToAdd" -ForegroundColor Green
+
+    }
 }
 
 function Install-WithWinget {
@@ -125,24 +196,34 @@ function Install-WithWinget {
     )
 
     if (-not (Test-Command "winget")) {
+
         Write-Host "winget is unavailable. Install $DisplayName manually." -ForegroundColor Yellow
         return
+
     }
 
     if (-not (Read-YesNo "Install $DisplayName using winget?")) {
+
         Write-Host "Skipped $DisplayName." -ForegroundColor Yellow
         return
+
     }
 
     Write-Host "Installing $DisplayName..." -ForegroundColor Cyan
 
     & winget install --id $PackageId --exact --silent --accept-package-agreements --accept-source-agreements
 
-    if ($LASTEXITCODE -eq 0) {
+    $InstallExitCode = $LASTEXITCODE
+
+    if ($InstallExitCode -eq 0) {
+
         Write-Host "$DisplayName installation command completed." -ForegroundColor Green
+
     }
     else {
+
         Write-Host "Installation failed or requires manual attention." -ForegroundColor Yellow
+
     }
 }
 
@@ -154,6 +235,7 @@ function Get-VerilatorPath {
     )
 
     foreach ($Candidate in $Candidates) {
+
         if (Test-Path -LiteralPath $Candidate -PathType Leaf) {
             return $Candidate
         }
@@ -182,6 +264,7 @@ function Get-GtkWavePath {
     )
 
     foreach ($Candidate in $Candidates) {
+
         if (Test-Path -LiteralPath $Candidate -PathType Leaf) {
             return $Candidate
         }
@@ -196,19 +279,86 @@ function Get-GtkWavePath {
     return $null
 }
 
+function Test-Executable {
+    param(
+        [string]$ExecutablePath,
+        [string[]]$Arguments
+    )
+
+    if (-not $ExecutablePath -or -not (Test-Path -LiteralPath $ExecutablePath -PathType Leaf)) {
+
+        return [PSCustomObject]@{
+            Success = $false
+            ExitCode = $null
+            Output = "Executable not found."
+        }
+
+    }
+
+    try {
+
+        $global:LASTEXITCODE = 0
+
+        $Output = @(
+            & $ExecutablePath @Arguments 2>&1
+        )
+
+        $ExitCode = $LASTEXITCODE
+
+        return [PSCustomObject]@{
+            Success = ($ExitCode -eq 0)
+            ExitCode = $ExitCode
+            Output = ($Output | Out-String).Trim()
+        }
+
+    }
+    catch {
+
+        return [PSCustomObject]@{
+            Success = $false
+            ExitCode = $null
+            Output = $_.Exception.Message
+        }
+
+    }
+}
+
+function Add-VerificationResult {
+    param(
+        [string]$Tool,
+        [string]$Status,
+        [string]$Path
+    )
+
+    return [PSCustomObject]@{
+        Tool = $Tool
+        Status = $Status
+        Path = $Path
+    }
+}
+
 # ============================================================
 # 1. OPERATING SYSTEM CHECK
 # ============================================================
 
 Write-Section "1. Checking Operating System"
 
-$OS = Get-CimInstance Win32_OperatingSystem
+try {
 
-Write-Host "Operating System : $($OS.Caption)"
-Write-Host "Version          : $($OS.Version)"
+    $OS = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
 
-if ($OS.Caption -notmatch "Windows 10|Windows 11") {
-    Write-Host "This setup is designed for Windows 10/11." -ForegroundColor Yellow
+    Write-Host "Operating System : $($OS.Caption)"
+    Write-Host "Version          : $($OS.Version)"
+
+    if ($OS.Caption -notmatch "Windows 10|Windows 11") {
+        Write-Host "This setup is designed for Windows 10/11." -ForegroundColor Yellow
+    }
+
+}
+catch {
+
+    Write-Host "Unable to retrieve operating system information." -ForegroundColor Yellow
+
 }
 
 # ============================================================
@@ -218,10 +368,14 @@ if ($OS.Caption -notmatch "Windows 10|Windows 11") {
 Write-Section "2. Checking Package Manager"
 
 if (Test-Command "winget") {
+
     Write-Host "winget is available." -ForegroundColor Green
+
 }
 else {
+
     Write-Host "winget is unavailable. Manual installation may be required." -ForegroundColor Yellow
+
 }
 
 # ============================================================
@@ -231,12 +385,21 @@ else {
 Write-Section "3. Checking Git"
 
 if (Test-Command "git") {
+
     git --version
+
 }
 else {
+
     Write-Host "Git is missing." -ForegroundColor Yellow
 
     Install-WithWinget -PackageId "Git.Git" -DisplayName "Git for Windows"
+
+    if (Test-Command "git") {
+        Write-Host "Git installation detected." -ForegroundColor Green
+        git --version
+    }
+
 }
 
 # ============================================================
@@ -245,19 +408,31 @@ else {
 
 Write-Section "4. Checking Visual Studio Code"
 
-$VSCodeDetected = (
-    (Test-Command "code") -or
-    (Test-Path "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe") -or
-    (Test-Path "$env:ProgramFiles\Microsoft VS Code\Code.exe")
-)
+$VSCodeCliPath = Get-VSCodeCliPath
+$VSCodePath = Get-VSCodePath
 
-if ($VSCodeDetected) {
+if ($VSCodeCliPath -or $VSCodePath) {
+
     Write-Host "Visual Studio Code detected." -ForegroundColor Green
+
+    if ($VSCodePath) {
+        Write-Host "Installation: $VSCodePath"
+    }
+
 }
 else {
+
     Write-Host "Visual Studio Code is missing." -ForegroundColor Yellow
 
     Install-WithWinget -PackageId "Microsoft.VisualStudioCode" -DisplayName "Visual Studio Code"
+
+    $VSCodeCliPath = Get-VSCodeCliPath
+    $VSCodePath = Get-VSCodePath
+
+    if ($VSCodeCliPath -or $VSCodePath) {
+        Write-Host "Visual Studio Code installation detected." -ForegroundColor Green
+    }
+
 }
 
 # ============================================================
@@ -266,7 +441,6 @@ else {
 
 Write-Section "5. Checking VS Code Extensions"
 
-$VSCodeExtension = "mshr-h.VerilogHDL"
 $VSCodeCliPath = Get-VSCodeCliPath
 
 if (-not $VSCodeCliPath) {
@@ -283,7 +457,9 @@ else {
         & $VSCodeCliPath --list-extensions 2>$null
     )
 
-    if ($LASTEXITCODE -ne 0) {
+    $ExtensionExitCode = $LASTEXITCODE
+
+    if ($ExtensionExitCode -ne 0) {
 
         Write-Host "Unable to retrieve installed VS Code extensions." -ForegroundColor Yellow
 
@@ -303,7 +479,9 @@ else {
 
             & $VSCodeCliPath --install-extension $VSCodeExtension
 
-            if ($LASTEXITCODE -eq 0) {
+            $ExtensionInstallExitCode = $LASTEXITCODE
+
+            if ($ExtensionInstallExitCode -eq 0) {
 
                 Write-Host "Extension installation command completed." -ForegroundColor Green
 
@@ -335,26 +513,38 @@ $VerilatorPath = Get-VerilatorPath
 $GtkWavePath = Get-GtkWavePath
 
 if ($VerilatorPath) {
+
     Write-Host "Verilator detected: $VerilatorPath" -ForegroundColor Green
 
     & $VerilatorPath --version
+
 }
 else {
+
     Write-Host "Verilator is missing." -ForegroundColor Yellow
     Write-Host "Download OSS CAD Suite:"
-    Write-Host "https://github.com/YosysHQ/oss-cad-suite-build"
+    Write-Host $OssCadDownloadUrl
 
     if (Read-YesNo "Open OSS CAD Suite download page?") {
-        Start-Process "https://github.com/YosysHQ/oss-cad-suite-build"
+        Start-Process $OssCadDownloadUrl
     }
+
 }
 
 if ($GtkWavePath) {
+
     Write-Host "GTKWave detected: $GtkWavePath" -ForegroundColor Green
+
 }
 else {
+
     Write-Host "GTKWave is missing." -ForegroundColor Yellow
     Write-Host "GTKWave is included in OSS CAD Suite distributions."
+
+    if (Read-YesNo "Open OSS CAD Suite download page?") {
+        Start-Process $OssCadDownloadUrl
+    }
+
 }
 
 # ============================================================
@@ -379,35 +569,83 @@ if (Test-Path -LiteralPath $MsysBash -PathType Leaf) {
 else {
 
     Write-Host "MSYS2 is still unavailable." -ForegroundColor Yellow
-    Write-Host "Download: https://www.msys2.org/"
+    Write-Host "Download: $MsysDownloadUrl"
 
 }
 
 # ============================================================
-# 8. GNU MAKE AND G++
+# 8. GNU MAKE, G++, AND AWK
 # ============================================================
 
-Write-Section "8. Checking GNU Make and G++"
+Write-Section "8. Checking GNU Make, G++, and AWK"
 
 if (Test-Path -LiteralPath $MsysBash -PathType Leaf) {
 
     $MakeMissing = -not (Test-Path -LiteralPath $MsysMake -PathType Leaf)
     $GppMissing = -not (Test-Path -LiteralPath $UcrtGpp -PathType Leaf)
+    $AwkMissing = -not (Test-Path -LiteralPath $MsysAwk -PathType Leaf)
 
-    if ($MakeMissing -or $GppMissing) {
+    if ($MakeMissing -or $GppMissing -or $AwkMissing) {
 
-        Write-Host "GNU Make and/or G++ are missing." -ForegroundColor Yellow
+        Write-Host "One or more required MSYS2 tools are missing." -ForegroundColor Yellow
 
-        if (Read-YesNo "Install GNU Make and UCRT64 GCC/G++ using MSYS2?") {
+        if ($MakeMissing) {
+            Write-Host "Missing: GNU Make" -ForegroundColor Yellow
+        }
 
-            Write-Host "Installing required MSYS2 packages..." -ForegroundColor Cyan
+        if ($GppMissing) {
+            Write-Host "Missing: UCRT64 G++" -ForegroundColor Yellow
+        }
 
-            & $MsysBash -lc "pacman -S --needed --noconfirm make mingw-w64-ucrt-x86_64-gcc"
+        if ($AwkMissing) {
+            Write-Host "Missing: AWK" -ForegroundColor Yellow
+        }
 
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host "Package installation did not complete." -ForegroundColor Yellow
-                Write-Host "Open MSYS2 UCRT64, run pacman -Syu, then retry."
+        if (Read-YesNo "Update MSYS2 and install the required packages?") {
+
+            Write-Host ""
+            Write-Host "Updating MSYS2 system packages..." -ForegroundColor Cyan
+            Write-Host "This may require closing MSYS2 and running this script again." -ForegroundColor Yellow
+
+            & $MsysBash -lc "pacman -Syu"
+
+            $UpdateExitCode = $LASTEXITCODE
+
+            if ($UpdateExitCode -ne 0) {
+
+                Write-Host "MSYS2 update did not complete successfully." -ForegroundColor Yellow
+                Write-Host "If MSYS2 requested a restart, close its processes and run this script again."
+                Write-Host "Otherwise, open the MSYS2 UCRT64 terminal, run pacman -Syu, and retry."
+
             }
+            else {
+
+                Write-Host "MSYS2 system update completed." -ForegroundColor Green
+
+                Write-Host "Installing required MSYS2 packages..." -ForegroundColor Cyan
+
+                & $MsysBash -lc "pacman -S --needed --noconfirm make gawk mingw-w64-ucrt-x86_64-gcc"
+
+                $PackageInstallExitCode = $LASTEXITCODE
+
+                if ($PackageInstallExitCode -ne 0) {
+
+                    Write-Host "Package installation did not complete." -ForegroundColor Yellow
+                    Write-Host "Open MSYS2 UCRT64, run pacman -Syu, and retry."
+
+                }
+                else {
+
+                    Write-Host "MSYS2 package installation completed." -ForegroundColor Green
+
+                }
+
+            }
+
+        }
+        else {
+
+            Write-Host "Skipped missing MSYS2 tool installation." -ForegroundColor Yellow
 
         }
 
@@ -416,13 +654,14 @@ if (Test-Path -LiteralPath $MsysBash -PathType Leaf) {
 
         Write-Host "GNU Make detected." -ForegroundColor Green
         Write-Host "G++ detected." -ForegroundColor Green
+        Write-Host "AWK detected." -ForegroundColor Green
 
     }
 
 }
 else {
 
-    Write-Host "Cannot check GNU Make or G++ because MSYS2 is unavailable." -ForegroundColor Yellow
+    Write-Host "Cannot check GNU Make, G++, or AWK because MSYS2 is unavailable." -ForegroundColor Yellow
 
 }
 
@@ -435,6 +674,7 @@ Write-Section "9. Configuring User PATH"
 $MsysUsrBin = Join-Path $MsysRoot "usr\bin"
 $MsysUcrtBin = Join-Path $MsysRoot "ucrt64\bin"
 
+Add-UserPathEntry -PathToAdd $OssCadBin
 Add-UserPathEntry -PathToAdd $MsysUsrBin
 Add-UserPathEntry -PathToAdd $MsysUcrtBin
 
@@ -450,103 +690,187 @@ Write-Section "10. Final Toolchain Verification"
 
 $Results = @()
 
+# ------------------------------------------------------------
+# Verilator
+# ------------------------------------------------------------
+
 $VerilatorPath = Get-VerilatorPath
-$GtkWavePath = Get-GtkWavePath
 
 if ($VerilatorPath) {
-    $Results += [PSCustomObject]@{
-        Tool = "Verilator"
-        Status = "FOUND"
-        Path = $VerilatorPath
+
+    $Test = Test-Executable -ExecutablePath $VerilatorPath -Arguments @("--version")
+
+    if ($Test.Success) {
+        $Results += Add-VerificationResult "Verilator" "FOUND" $VerilatorPath
     }
+    else {
+        $Results += Add-VerificationResult "Verilator" "ERROR" $VerilatorPath
+    }
+
 }
 else {
-    $Results += [PSCustomObject]@{
-        Tool = "Verilator"
-        Status = "MISSING"
-        Path = "Install OSS CAD Suite"
-    }
+
+    $Results += Add-VerificationResult "Verilator" "MISSING" "Install OSS CAD Suite"
+
 }
 
-if ($GtkWavePath) {
-    $Results += [PSCustomObject]@{
-        Tool = "GTKWave"
-        Status = "FOUND"
-        Path = $GtkWavePath
-    }
+# ------------------------------------------------------------
+# GTKWave
+# ------------------------------------------------------------
+
+$GtkWavePath = Get-GtkWavePath
+
+if ($GtkWavePath -and (Test-Path -LiteralPath $GtkWavePath -PathType Leaf)) {
+
+    $Results += Add-VerificationResult "GTKWave" "FOUND" $GtkWavePath
+
 }
 else {
-    $Results += [PSCustomObject]@{
-        Tool = "GTKWave"
-        Status = "MISSING"
-        Path = "Install OSS CAD Suite"
-    }
+
+    $Results += Add-VerificationResult "GTKWave" "MISSING" "Install OSS CAD Suite"
+
 }
+
+# ------------------------------------------------------------
+# GNU Make
+# ------------------------------------------------------------
 
 $MakePath = $null
 
 if (Test-Path -LiteralPath $MsysMake -PathType Leaf) {
     $MakePath = $MsysMake
 }
-elseif (Test-Command "make") {
-    $MakePath = (Get-Command "make").Source
+else {
+    $MakePath = Get-CommandPath "make"
 }
 
 if ($MakePath) {
-    $Results += [PSCustomObject]@{
-        Tool = "GNU Make"
-        Status = "FOUND"
-        Path = $MakePath
+
+    $Test = Test-Executable -ExecutablePath $MakePath -Arguments @("--version")
+
+    if ($Test.Success) {
+        $Results += Add-VerificationResult "GNU Make" "FOUND" $MakePath
     }
+    else {
+        $Results += Add-VerificationResult "GNU Make" "ERROR" $MakePath
+    }
+
 }
 else {
-    $Results += [PSCustomObject]@{
-        Tool = "GNU Make"
-        Status = "MISSING"
-        Path = "Install through MSYS2"
-    }
+
+    $Results += Add-VerificationResult "GNU Make" "MISSING" "Install through MSYS2"
+
 }
+
+# ------------------------------------------------------------
+# G++
+# ------------------------------------------------------------
 
 $GppPath = $null
 
 if (Test-Path -LiteralPath $UcrtGpp -PathType Leaf) {
     $GppPath = $UcrtGpp
 }
-elseif (Test-Command "g++") {
-    $GppPath = (Get-Command "g++").Source
+else {
+    $GppPath = Get-CommandPath "g++"
 }
 
 if ($GppPath) {
-    $Results += [PSCustomObject]@{
-        Tool = "G++"
-        Status = "FOUND"
-        Path = $GppPath
+
+    $Test = Test-Executable -ExecutablePath $GppPath -Arguments @("--version")
+
+    if ($Test.Success) {
+        $Results += Add-VerificationResult "G++" "FOUND" $GppPath
     }
+    else {
+        $Results += Add-VerificationResult "G++" "ERROR" $GppPath
+    }
+
 }
 else {
-    $Results += [PSCustomObject]@{
-        Tool = "G++"
-        Status = "MISSING"
-        Path = "Install MSYS2 UCRT64 GCC"
-    }
+
+    $Results += Add-VerificationResult "G++" "MISSING" "Install MSYS2 UCRT64 GCC"
+
 }
 
-if (Test-Command "git") {
-    $Results += [PSCustomObject]@{
-        Tool = "Git"
-        Status = "FOUND"
-        Path = (Get-Command "git").Source
-    }
+# ------------------------------------------------------------
+# AWK
+# ------------------------------------------------------------
+
+$AwkPath = $null
+
+if (Test-Path -LiteralPath $MsysAwk -PathType Leaf) {
+    $AwkPath = $MsysAwk
 }
 else {
-    $Results += [PSCustomObject]@{
-        Tool = "Git"
-        Status = "OPTIONAL / MISSING"
-        Path = "Install Git for version control"
-    }
+    $AwkPath = Get-CommandPath "awk"
 }
 
-# VS Code Extension Verification
+if ($AwkPath) {
+
+    $Test = Test-Executable -ExecutablePath $AwkPath -Arguments @("--version")
+
+    if ($Test.Success) {
+        $Results += Add-VerificationResult "AWK" "FOUND" $AwkPath
+    }
+    else {
+        $Results += Add-VerificationResult "AWK" "ERROR" $AwkPath
+    }
+
+}
+else {
+
+    $Results += Add-VerificationResult "AWK" "MISSING" "Install GAWK through MSYS2"
+
+}
+
+# ------------------------------------------------------------
+# Git
+# ------------------------------------------------------------
+
+$GitPath = Get-CommandPath "git"
+
+if ($GitPath) {
+
+    $Test = Test-Executable -ExecutablePath $GitPath -Arguments @("--version")
+
+    if ($Test.Success) {
+        $Results += Add-VerificationResult "Git" "FOUND" $GitPath
+    }
+    else {
+        $Results += Add-VerificationResult "Git" "ERROR" $GitPath
+    }
+
+}
+else {
+
+    $Results += Add-VerificationResult "Git" "OPTIONAL / MISSING" "Install Git for version control"
+
+}
+
+# ------------------------------------------------------------
+# Visual Studio Code
+# ------------------------------------------------------------
+
+$VSCodeCliPath = Get-VSCodeCliPath
+$VSCodePath = Get-VSCodePath
+
+if ($VSCodeCliPath -or $VSCodePath) {
+
+    $VSCodeLocation = if ($VSCodePath) { $VSCodePath } else { $VSCodeCliPath }
+
+    $Results += Add-VerificationResult "Visual Studio Code" "FOUND" $VSCodeLocation
+
+}
+else {
+
+    $Results += Add-VerificationResult "Visual Studio Code" "MISSING" "Install Visual Studio Code"
+
+}
+
+# ------------------------------------------------------------
+# VS Code SystemVerilog Extension
+# ------------------------------------------------------------
 
 $VSCodeCliPath = Get-VSCodeCliPath
 
@@ -556,55 +880,43 @@ if ($VSCodeCliPath) {
         & $VSCodeCliPath --list-extensions 2>$null
     )
 
-    if ($LASTEXITCODE -eq 0) {
+    $ExtensionExitCode = $LASTEXITCODE
 
-        if ($InstalledExtensions -contains "mshr-h.VerilogHDL") {
+    if ($ExtensionExitCode -ne 0) {
 
-            $Results += [PSCustomObject]@{
-                Tool = "SystemVerilog VS Code Extension"
-                Status = "FOUND"
-                Path = $VSCodeCliPath
-            }
+        $Results += Add-VerificationResult "SystemVerilog VS Code Extension" "UNVERIFIED" "Unable to list extensions"
 
-        }
-        else {
+    }
+    elseif ($InstalledExtensions -contains $VSCodeExtension) {
 
-            $Results += [PSCustomObject]@{
-                Tool = "SystemVerilog VS Code Extension"
-                Status = "MISSING"
-                Path = "Install mshr-h.VerilogHDL"
-            }
-
-        }
+        $Results += Add-VerificationResult "SystemVerilog VS Code Extension" "FOUND" $VSCodeExtension
 
     }
     else {
 
-        $Results += [PSCustomObject]@{
-            Tool = "SystemVerilog VS Code Extension"
-            Status = "UNVERIFIED"
-            Path = "Unable to list extensions"
-        }
+        $Results += Add-VerificationResult "SystemVerilog VS Code Extension" "MISSING" "Install $VSCodeExtension"
 
     }
 
 }
 else {
 
-    $Results += [PSCustomObject]@{
-        Tool = "SystemVerilog VS Code Extension"
-        Status = "UNVERIFIED"
-        Path = "VS Code CLI unavailable"
-    }
+    $Results += Add-VerificationResult "SystemVerilog VS Code Extension" "UNVERIFIED" "VS Code CLI unavailable"
 
 }
+
+# ------------------------------------------------------------
+# Display Verification Results
+# ------------------------------------------------------------
+
+Write-Host ""
 
 $Results | Format-Table -AutoSize
 
 $MissingRequired = @(
     $Results | Where-Object {
-        $_.Tool -in @("Verilator", "GTKWave", "GNU Make", "G++") -and
-        $_.Status -eq "MISSING"
+        $_.Tool -in @("Verilator", "GTKWave", "GNU Make", "G++", "AWK") -and
+        $_.Status -ne "FOUND"
     }
 )
 
@@ -612,12 +924,13 @@ Write-Host ""
 
 if ($MissingRequired.Count -eq 0) {
 
-    Write-Host "All required build tools appear to be installed." -ForegroundColor Green
+    Write-Host "All required build tools appear to be installed and operational." -ForegroundColor Green
 
 }
 else {
 
-    Write-Host "Some required tools are missing. Review the verification table." -ForegroundColor Yellow
+    Write-Host "Some required tools are missing or not working." -ForegroundColor Yellow
+    Write-Host "Review the verification table and resolve the reported issues."
 
 }
 
