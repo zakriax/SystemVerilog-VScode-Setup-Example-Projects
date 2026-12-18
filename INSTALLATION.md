@@ -22,7 +22,7 @@ The following software is required or recommended for working with this reposito
 
 ### 1.1 Automated Prerequisite Setup
 
-This repository includes a PowerShell script named `setup_prerequisites.ps1` to simplify the development environment setup.
+This repository includes a PowerShell script named `setup_prerequisites.ps1` to automate the development environment setup.
 
 The script checks for the following tools:
 
@@ -35,46 +35,105 @@ The script checks for the following tools:
 - GNU G++ compiler
 - AWK
 
-If a required tool is missing, the script offers installation options where supported. It also configures the relevant MSYS2 and OSS CAD Suite directories in the user's PATH.
-
-The script checks whether the Verilog-HDL/SystemVerilog extension is already installed in Visual Studio Code. If it is missing, the script asks for permission before installing it.
+The script detects existing installations and offers to install missing software where supported. It also configures the relevant OSS CAD Suite and MSYS2 directories in the user's PATH.
 
 **Running the setup script:**
 
-1. Open PowerShell.
-2. Navigate to the repository root directory.
-3. Execute the following commands:
+1. Clone the repository.
+2. Open PowerShell.
+3. Navigate to the repository root directory.
+4. Execute the following commands:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\setup_prerequisites.ps1
 ```
 
-The script will:
+### 1.2 Automatic Administrator Elevation
 
-1. Detect existing software installations.
-2. Ask for permission before installing missing software.
-3. Install supported applications using WinGet.
-4. Attempt to install GNU Make, G++, and AWK through MSYS2 when installation is required and supported.
-5. Detect and offer installation of the VS Code SystemVerilog extension.
-6. Configure the relevant user PATH entries.
-7. Verify the availability of the development tools and SystemVerilog extension.
+The setup script automatically checks whether it is running with Administrator privileges.
 
-**Important notes:**
+- If PowerShell is already running as Administrator, the script continues in the current terminal.
+- Otherwise, the script requests Administrator privileges through the Windows User Account Control (UAC) prompt.
+- Approve the UAC prompt to allow the setup process to continue.
+
+**Important:**
+
+Administrator approval is required for installation operations that need elevated privileges. If the UAC request is cancelled or denied, the setup process cannot continue with those operations.
+
+### 1.3 Automated Installation Process
+
+The setup script performs the following operations:
+
+1. Detects existing software installations.
+2. Requests confirmation before installing missing applications.
+3. Installs supported applications such as Git and Visual Studio Code through WinGet.
+4. Installs MSYS2 through WinGet when required and approved.
+5. Updates MSYS2 and installs GNU Make, GNU AWK, and the UCRT64 GCC toolchain.
+6. Downloads and installs OSS CAD Suite automatically when it is not already available.
+7. Checks for the VS Code SystemVerilog extension and offers to install it if missing.
+8. Configures the relevant user PATH entries.
+9. Performs final verification of the development tools and VS Code extension.
+
+### 1.4 Automatic OSS CAD Suite Installation
+
+The setup script automatically retrieves the latest available Windows x64 OSS CAD Suite release from the official GitHub releases.
+
+Official release page:
+
+https://github.com/YosysHQ/oss-cad-suite-build/releases/
+
+The installation process uses the following locations:
+
+| Item | Location |
+|---|---|
+| Download directory | `%USERPROFILE%\Downloads` |
+| Installation directory | `C:\Program Files\oss-cad-suite` |
+| Verilator executable | `C:\Program Files\oss-cad-suite\bin\verilator_bin.exe` |
+| GTKWave executable | `C:\Program Files\oss-cad-suite\bin\gtkwave.exe` |
+
+The script:
+
+1. Retrieves the latest Windows x64 `.tgz` release asset.
+2. Downloads the archive into the user's Downloads directory.
+3. Reuses the archive if the same release archive is already available.
+4. Verifies the SHA-256 checksum when a digest is provided by the release.
+5. Extracts the archive into `C:\Program Files\`.
+6. Verifies that Verilator and GTKWave are available.
+
+**Archive retention:**
+
+- The downloaded `.tgz` archive is intentionally retained in the Downloads directory after installation.
+- The script does not delete the downloaded archive.
+- If the installation fails, the archive is retained for troubleshooting or another installation attempt.
+- If the archive for the selected release already exists, the script reuses it instead of downloading it again.
+
+### 1.5 Elevated Terminal Workflow
+
+When the script needs Administrator privileges, it launches an elevated PowerShell process.
+
+After the elevated setup process finishes:
+
+- The elevated PowerShell window closes automatically.
+- The original PowerShell terminal displays the captured setup output and final results.
+- The original terminal reports whether the setup completed successfully or encountered an error.
+
+This allows the setup process to run with the required privileges while keeping the final results visible in the terminal from which the script was launched.
+
+### 1.6 Important Setup Notes
 
 - Existing installations are detected to avoid unnecessary reinstallation.
-- The VS Code SystemVerilog extension is installed only after user confirmation.
-- Existing extension installations are detected to avoid unnecessary reinstallation.
-- The extension is installed through the VS Code command-line interface when available.
-- The script does not automatically install OSS CAD Suite. If it is missing, the script guides the user to its official download page.
-- Some installations may require administrator privileges.
-- Open a new PowerShell window if newly configured PATH entries are not immediately recognized.
-- The script prepares the development environment; the Makefile handles project builds and simulations.
+- Missing software is installed only after the relevant confirmation.
+- OSS CAD Suite is installed automatically when it is missing and installation is approved.
+- The downloaded OSS CAD Suite archive is retained in Downloads.
+- The script configures user-level PATH entries for the required tools.
+- Open a new PowerShell terminal after setup so the updated PATH entries are available.
 - The script does not uninstall existing software.
+- The script prepares the development environment; the root Makefile handles project builds and simulations.
 
-For manual installation instructions, continue with the following sections.
+For manual installation instructions and troubleshooting, continue with the following sections.
 
-### 1.2 Visual Studio Code
+### 1.7 Visual Studio Code
 
 Download and install Visual Studio Code:
 
@@ -82,7 +141,7 @@ https://code.visualstudio.com/
 
 It is recommended for editing SystemVerilog source files and testbenches.
 
-### 1.3 Git
+### 1.8 Git
 
 Download Git for Windows:
 
@@ -96,13 +155,29 @@ Git is required if you want to clone this repository and manage your own changes
 
 OSS CAD Suite provides the Verilator toolchain and GTKWave waveform viewer.
 
-Download it from:
+Official download page:
 
-https://github.com/YosysHQ/oss-cad-suite-build
+https://github.com/YosysHQ/oss-cad-suite-build/releases/
 
-Follow the installation instructions provided by the project.
+The automated setup script installs OSS CAD Suite in the following directory:
 
-For this repository, the expected installation directory is:
+```text
+C:\Program Files\oss-cad-suite\
+```
+
+If automatic installation is unsuccessful, you can install it manually.
+
+### 2.1 Manual Installation
+
+1. Open the official OSS CAD Suite releases page.
+2. Download the latest Windows x64 `.tgz` archive.
+3. Extract the archive into:
+
+```text
+C:\Program Files\
+```
+
+4. Verify that the extracted directory is:
 
 ```text
 C:\Program Files\oss-cad-suite\
@@ -118,7 +193,7 @@ C:\Program Files\oss-cad-suite\bin\gtkwave.exe
 
 The Makefile uses the OSS CAD Suite installation directory to locate Verilator and GTKWave.
 
-### 2.1 Verify Verilator
+### 2.2 Verify Verilator
 
 Open PowerShell and execute:
 
@@ -128,7 +203,7 @@ Open PowerShell and execute:
 
 A version number should be displayed if Verilator is installed correctly.
 
-### 2.2 Verify GTKWave
+### 2.3 Verify GTKWave
 
 Execute:
 
@@ -150,11 +225,15 @@ Download MSYS2:
 
 https://www.msys2.org/
 
-Install it using the default directory:
+The automated setup script can install MSYS2 through WinGet when it is missing and installation is approved.
+
+The expected installation directory is:
 
 ```text
 C:\msys64\
 ```
+
+If installing manually, use the default installation directory.
 
 After installation, open the **MSYS2 UCRT64** terminal.
 
@@ -166,7 +245,7 @@ Update the package database and installed packages:
 pacman -Syu
 ```
 
-If MSYS2 instructs you to close the terminal, close it and reopen the MSYS2 UCRT64 terminal. Run the update command again and repeat this process if necessary until the update completes and MSYS2 reports that the system is up to date.
+If MSYS2 instructs you to close the terminal, close it and reopen the MSYS2 UCRT64 terminal. Run the update command again and repeat this process if necessary until the update completes.
 
 ### 3.2 Install Required Packages
 
@@ -205,15 +284,13 @@ The following directories should be included in your Windows PATH environment va
 C:\msys64\usr\bin
 
 C:\msys64\ucrt64\bin
-```
 
-The OSS CAD Suite binary directory should also be available:
-
-```text
 C:\Program Files\oss-cad-suite\bin
+
+C:\Program Files\oss-cad-suite\lib
 ```
 
-The automated prerequisite setup script can configure these PATH entries.
+The automated prerequisite setup script configures the relevant PATH entries.
 
 Restart PowerShell after updating PATH.
 
@@ -241,7 +318,7 @@ These commands should display their installed versions.
 
 ## 4. Verify the Complete Toolchain
 
-Open a new PowerShell terminal and execute:
+After completing the automated or manual installation, open a **new PowerShell terminal** and execute:
 
 ```powershell
 where.exe make
@@ -349,7 +426,7 @@ The Makefile is located in the repository root:
 Open PowerShell and navigate to the repository root:
 
 ```powershell
-cd "C:\path\to\SystemVerilog-VScode-Setup-Example-Projects"
+cd "<path-to-your-repository>"
 ```
 
 Replace the example path with the actual location of your cloned repository.
@@ -414,7 +491,7 @@ make TOP=logic_gates_tb SRCS="01_Logic_Gates/logic_gates.sv 01_Logic_Gates/logic
 | `build` | Generates Verilator C++ code and compiles the simulation executable. |
 | `run` | Builds and runs the simulation. |
 | `gtkw` | Runs simulation and generates the GTKWave save file without opening the viewer. |
-| `wave` | Same as `all`; opens GTKWave after simulation. |
+| `wave` | Runs the complete workflow and opens GTKWave. |
 | `clean` | Removes the current project's build directory and waveform files. |
 | `help` | Displays Makefile usage information. |
 
@@ -536,6 +613,27 @@ The default `make` command automatically launches GTKWave after successful simul
 ---
 
 ## 10. Troubleshooting
+
+### Administrator permission request is cancelled
+
+The setup script requires Administrator privileges for certain installation operations.
+
+If the UAC prompt is cancelled or denied, run the script again and approve the Administrator permission request.
+
+### OSS CAD Suite download or installation fails
+
+Check the following:
+
+- Make sure your internet connection is available.
+- Verify that the official release page is accessible:
+
+  https://github.com/YosysHQ/oss-cad-suite-build/releases/
+
+- Check the Downloads directory for the retained `.tgz` archive.
+- If the archive is already present, the script may reuse it on the next attempt.
+- If checksum verification fails, do not extract the archive. Obtain a valid release archive before retrying.
+
+If automatic installation continues to fail, follow the manual installation instructions in Section 2.
 
 ### Verilator executable not found
 
