@@ -127,15 +127,16 @@ The repository contains 12 projects organized by increasing complexity.
 
 ### Automated Environment Setup
 
-This repository includes a PowerShell setup script (`setup_prerequisites.ps1`) to simplify the configuration of your Windows development environment.
+This repository includes an automated PowerShell setup script (`setup_prerequisites.ps1`) to configure the required Windows development environment.
 
-The script checks for the required development tools, offers to install missing software where supported, and configures relevant environment variables.
+The script detects existing installations, offers to install missing development tools, configures the required environment variables, and performs final toolchain verification.
 
 **To get started:**
 
 1. Clone the repository.
 2. Open PowerShell.
 3. Navigate to the repository root directory.
+4. Execute the prerequisite setup script.
 
 **Clone the repository:**
 
@@ -144,20 +145,41 @@ git clone https://github.com/zakriax/SystemVerilog-VScode-Setup-Example-Projects
 cd SystemVerilog-VScode-Setup-Example-Projects
 ```
 
-**Execute the setup commands:**
+**Execute the setup script:**
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\setup_prerequisites.ps1
 ```
 
-The setup script checks existing installations, asks for confirmation before installing missing software, and performs a final verification of the development environment.
+**Automated Setup Features**
 
-**Note:** OSS CAD Suite (Verilator and GTKWave) must currently be installed manually if it is not already available. The script will guide you to its official download page.
+The setup script provides the following functionality:
 
-After setup, open a **new PowerShell terminal** so that updated PATH entries are available.
+- **Automatic Administrator Elevation:** Checks for Administrator privileges and automatically requests elevation through Windows User Account Control (UAC) when required.
+- **Existing Installation Detection:** Detects installed development tools and reuses existing installations wherever possible.
+- **Automated Software Installation:** Offers to install missing software using Windows Package Manager (winget) and MSYS2 package management.
+- **OSS CAD Suite Installation:** Automatically downloads and extracts OSS CAD Suite (Verilator and GTKWave) when the required tools are unavailable.
+- **Download Management:** Downloads the Windows x64 `.tgz` archive into the user's Downloads directory and reuses an existing archive for the same release.
+- **Installation Directory:** Extracts OSS CAD Suite into `C:\Program Files\oss-cad-suite`.
+- **Archive Retention:** Keeps the downloaded `.tgz` archive in the Downloads directory after installation, allowing it to be reused for subsequent installation attempts.
+- **PATH Configuration:** Configures the Windows User PATH with the required OSS CAD Suite and MSYS2 directories.
+- **Final Verification:** Checks the availability and operation of the required development tools.
 
-The setup script configures the required development environment; project compilation and simulation are handled separately by the root Makefile.
+**Administrator Elevation Workflow**
+
+When the script is launched without Administrator privileges:
+
+1. It automatically requests Administrator access through Windows UAC.
+2. After approval, setup continues in a separate elevated PowerShell window.
+3. Once setup finishes, the elevated window closes automatically.
+4. The original PowerShell terminal displays the captured setup output and final results.
+
+**Note:** Administrator approval is required for elevated operations. If UAC permission is denied, the setup process cannot continue.
+
+After setup, open a **new PowerShell terminal** to use the updated PATH entries.
+
+The prerequisite setup script configures the development environment; project compilation and simulation are handled separately by the root Makefile.
 
 For detailed installation instructions, manual setup, configuration steps, and troubleshooting, see [INSTALLATION.md](INSTALLATION.md).
 

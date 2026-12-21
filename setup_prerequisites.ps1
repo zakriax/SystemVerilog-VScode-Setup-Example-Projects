@@ -18,6 +18,88 @@
 #   .\setup_prerequisites.ps1
 # ============================================================
 
+# ============================================================
+# AUTOMATIC ADMINISTRATOR ELEVATION
+# ============================================================
+
+$CurrentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$CurrentPrincipal = New-Object Security.Principal.WindowsPrincipal($CurrentIdentity)
+$IsAdministrator = $CurrentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+if (-not $IsAdministrator) {
+    Write-Host "Administrator privileges are required." -ForegroundColor Cyan
+    Write-Host "Requesting elevation. The setup will continue in a new window." -ForegroundColor Cyan
+    Write-Host "This window will display the complete results when setup finishes." -ForegroundColor Cyan
+
+    $OutputLog = Join-Path $env:TEMP ("systemverilog-setup-{0}.log" -f [guid]::NewGuid().ToString("N"))
+    $ElevatedWrapper = Join-Path $env:TEMP ("systemverilog-setup-{0}.ps1" -f [guid]::NewGuid().ToString("N"))
+
+    try {
+        $PowerShellExe = (Get-Process -Id $PID).Path
+        $EscapedScriptPath = $PSCommandPath.Replace("'", "''")
+        $EscapedOutputLog = $OutputLog.Replace("'", "''")
+
+        # Start-Process cannot reliably combine ShellExecute elevation with
+        # standard-stream redirection. A wrapper transcript captures all output.
+        $WrapperContent = @(
+            "Start-Transcript -LiteralPath '$EscapedOutputLog' -Force | Out-Null"
+            "try {"
+            "    & '$EscapedScriptPath'"
+            "}"
+            "finally {"
+            "    Stop-Transcript | Out-Null"
+            "}"
+        ) -join [Environment]::NewLine
+
+        Set-Content -LiteralPath $ElevatedWrapper -Value $WrapperContent -Encoding UTF8 -ErrorAction Stop
+
+        $ElevatedArguments = @(
+            "-NoProfile",
+            "-ExecutionPolicy", "Bypass",
+            "-File", "`"$ElevatedWrapper`""
+        )
+
+        $ElevatedProcess = Start-Process -FilePath $PowerShellExe `
+            -ArgumentList $ElevatedArguments `
+            -Verb RunAs `
+            -Wait `
+            -PassThru `
+            -ErrorAction Stop
+
+        Write-Host "" 
+        Write-Host "============================================================" -ForegroundColor Cyan
+        Write-Host " ADMINISTRATOR SETUP RESULTS" -ForegroundColor Cyan
+        Write-Host "============================================================" -ForegroundColor Cyan
+
+        if (Test-Path -LiteralPath $OutputLog -PathType Leaf) {
+            $CapturedOutput = Get-Content -LiteralPath $OutputLog -Raw
+            if (-not [string]::IsNullOrEmpty($CapturedOutput)) {
+                Write-Host $CapturedOutput
+            }
+        }
+
+        Write-Host "" 
+        if ($ElevatedProcess.ExitCode -eq 0) {
+            Write-Host "The elevated setup process has completed." -ForegroundColor Green
+        }
+        else {
+            Write-Host "The elevated setup process exited with code $($ElevatedProcess.ExitCode)." -ForegroundColor Yellow
+        }
+    }
+    catch {
+        Write-Host "Administrator elevation was cancelled or could not be started: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "No elevated setup process was completed." -ForegroundColor Yellow
+        exit 1
+    }
+    finally {
+        Remove-Item -LiteralPath $ElevatedWrapper, $OutputLog -Force -ErrorAction SilentlyContinue
+    }
+
+    return
+}
+
+Write-Host "Running with Administrator privileges." -ForegroundColor Green
+
 $ErrorActionPreference = "Continue"
 
 $OssCadRoot = "C:\Program Files\oss-cad-suite"
@@ -675,6 +757,12 @@ if ($VerilatorPath) {
 elseif ($GtkWavePath) {
     $OssCadRoot = Split-Path (Split-Path $GtkWavePath -Parent) -Parent
 }
+elseif ($GtkWavePath) {
+    $OssCadRoot = Split-Path (Split-Path $GtkWavePath -Parent) -Parent
+}
+
+$OssCadBin = Join-Path $OssCadRoot "bin"
+$OssCadLib = Join-Path $OssCadRoot "lib"
 
 $OssCadBin = Join-Path $OssCadRoot "bin"
 $OssCadLib = Join-Path $OssCadRoot "lib"
