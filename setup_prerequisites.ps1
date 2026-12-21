@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 # SystemVerilog Project - Prerequisite Setup
 #
 # Author:
@@ -387,7 +387,8 @@ function Install-OssCadSuite {
         return $false
     }
 
-    $DownloadDirectory = Join-Path $env:USERPROFILE "Downloads"
+    $DownloadDirectory = Join-Path $env:TEMP "oss-cad-suite-setup"
+    $ArchivePath = Join-Path $DownloadDirectory "oss-cad-suite-windows-x64.tgz"
     $ExtractParent = Split-Path $OssCadRoot -Parent
 
     try {
@@ -410,33 +411,13 @@ function Install-OssCadSuite {
         New-Item -ItemType Directory -Path $DownloadDirectory -Force -ErrorAction Stop | Out-Null
         New-Item -ItemType Directory -Path $ExtractParent -Force -ErrorAction Stop | Out-Null
 
-        $ArchivePath = Join-Path $DownloadDirectory $Asset.name
-
         Write-Host "Release: $($Release.tag_name)" -ForegroundColor Green
-        Write-Host "Archive location: $ArchivePath" -ForegroundColor Cyan
+        Write-Host "Downloading: $($Asset.name)" -ForegroundColor Cyan
 
-        if (Test-Path -LiteralPath $ArchivePath -PathType Leaf) {
-            Write-Host "A previously downloaded archive was found. Reusing it." -ForegroundColor Green
-        }
-        else {
-            $PartialArchivePath = "$ArchivePath.download"
-
-            if (Test-Path -LiteralPath $PartialArchivePath -PathType Leaf) {
-                Remove-Item -LiteralPath $PartialArchivePath -Force -ErrorAction SilentlyContinue
-            }
-
-            Write-Host "Downloading: $($Asset.name)" -ForegroundColor Cyan
-            Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile $PartialArchivePath -UseBasicParsing -ErrorAction Stop
-
-            if (-not (Test-Path -LiteralPath $PartialArchivePath -PathType Leaf)) {
-                throw "The OSS CAD Suite archive download did not produce a file."
-            }
-
-            Move-Item -LiteralPath $PartialArchivePath -Destination $ArchivePath -Force -ErrorAction Stop
-        }
+        Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile $ArchivePath -UseBasicParsing -ErrorAction Stop
 
         if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
-            throw "The OSS CAD Suite archive is unavailable after the download attempt."
+            throw "The OSS CAD Suite archive was not downloaded."
         }
 
         if ($Asset.digest -and $Asset.digest.StartsWith("sha256:")) {
@@ -496,8 +477,9 @@ function Install-OssCadSuite {
     }
     finally {
 
-        # Keep the downloaded archive in the user's Downloads folder.
-        Write-Host "The OSS CAD Suite archive is retained in: $DownloadDirectory" -ForegroundColor DarkGray
+        if (Test-Path -LiteralPath $DownloadDirectory -PathType Container) {
+            Remove-Item -LiteralPath $DownloadDirectory -Recurse -Force -ErrorAction SilentlyContinue
+        }
 
     }
 }
@@ -775,6 +757,12 @@ if ($VerilatorPath) {
 elseif ($GtkWavePath) {
     $OssCadRoot = Split-Path (Split-Path $GtkWavePath -Parent) -Parent
 }
+elseif ($GtkWavePath) {
+    $OssCadRoot = Split-Path (Split-Path $GtkWavePath -Parent) -Parent
+}
+
+$OssCadBin = Join-Path $OssCadRoot "bin"
+$OssCadLib = Join-Path $OssCadRoot "lib"
 
 $OssCadBin = Join-Path $OssCadRoot "bin"
 $OssCadLib = Join-Path $OssCadRoot "lib"
